@@ -9,7 +9,7 @@
 #include <BLEAdvertisedDevice.h>
 #include <map>
 
-#define DEBUG // Раскомментируйте для включения режима отладки
+//#define DEBUG // Раскомментируйте для включения режима отладки
 
 #define ZSHH16_DEVICE_NAME "ZSH-H16_2e"
 
@@ -18,8 +18,8 @@ public:
   // Структура для хранения данных джойстика
   struct JoystickData {
     uint8_t buttons; // Состояние кнопок
-    uint8_t x;       // Положение по оси X
-    uint8_t y;       // Положение по оси Y
+    int16_t x;       // Положение по оси X (нормализованное)
+    int16_t y;       // Положение по оси Y (нормализованное)
     bool isValid;    // Флаг валидности данных
   };
 

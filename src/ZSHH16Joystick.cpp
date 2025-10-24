@@ -65,7 +65,7 @@ bool ZSHH16Joystick::connect() {
   debugPrintln(String(60, '='));
   debugPrintln("SCANNING FOR ZSH-H16_2e (10 sec)");
   debugPrintln(String(60, '='));
-
+  
   BLEScanResults foundDevices = pScan->start(10, false);
   int totalDevices = foundDevices.getCount();
   
@@ -73,7 +73,7 @@ bool ZSHH16Joystick::connect() {
   debugPrint(String(totalDevices));
   debugPrintln(" DEVICES");
   debugPrintln(String(50, '-'));
-
+  
   for (int i = 0; i < totalDevices; i++) {
     BLEAdvertisedDevice device = foundDevices.getDevice(i);
     std::string name = device.getName();
@@ -244,19 +244,27 @@ void ZSHH16Joystick::notifyCallback(BLERemoteCharacteristic* pBLERemoteCharacter
 }
 
 void ZSHH16Joystick::parseData(uint8_t* pData, size_t length) {
-  // Проверяем формат данных джойстика (как в оригинальном коде)
+  // Проверяем формат данных джойстика
   if (length >= 7 && pData[0] == 0xA5 && pData[1] == 0x10 && pData[2] == 0x08) {
-    currentData.buttons = pData[4];  // Байт кнопок
-    currentData.x = pData[5];        // X координата
-    currentData.y = pData[6];        // Y координата
+    currentData.buttons = pData[3];  // Байт кнопок
     currentData.isValid = true;
+
+    // Если buttons = 0x52, стик отпущен -> X=0, Y=0
+    if (pData[3] == 0x52) {
+      currentData.x = 0;
+      currentData.y = 0;
+    } else {
+      // Нормализуем X и Y
+      currentData.x = pData[4] - 194; // Центр X = 0xC2 (194)
+      currentData.y = pData[5] - 144; // Центр Y = 0x90 (144)
+    }
     
 #ifdef DEBUG
     Serial.printf("NOTIFY: ");
     for (int i = 0; i < length && i < 16; i++) {
       Serial.printf("%02X ", pData[i]);
     }
-    Serial.printf(" | Parsed: Buttons=%02X, X=%02X, Y=%02X\n", currentData.buttons, currentData.x, currentData.y);
+    Serial.printf(" | Parsed: Buttons=%d, X=%d, Y=%d\n", currentData.buttons, currentData.x, currentData.y);
 #endif
   } else {
     currentData.isValid = false;
