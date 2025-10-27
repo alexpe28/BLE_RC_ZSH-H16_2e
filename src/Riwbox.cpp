@@ -31,7 +31,6 @@ bool Riwbox::connect() {
         Serial.println("Connected!");
         connected = true;
 
-        // Get all services and subscribe to notify characteristics
         std::map<std::string, BLERemoteService*>* services = pClient->getServices();
         for (auto& servicePair : *services) {
           BLERemoteService* pService = servicePair.second;
@@ -71,36 +70,43 @@ void Riwbox::notifyCallback(BLERemoteCharacteristic* pBLERemoteCharacteristic, u
     return;
   }
 
-  // Verify checksum (sum of bytes 0-14 should equal byte 15)
+  // Verify checksum (sum of bytes 0-14 % 256)
   uint8_t sum = 0;
   for (int i = 0; i < 15; i++) {
     sum += pData[i];
   }
-  if (sum != pData[15]) {
+  if ((sum % 256) != pData[15]) {
     Serial.println("Checksum mismatch.");
     return;
   }
 
   uint8_t eventType = pData[3];
-  uint8_t val1 = pData[4];  // Assumed X raw (0-255)
-  uint8_t val2 = pData[5];  // Assumed Y raw (0-255)
-  uint8_t val3 = pData[6];  // Unused for now (possible Z or other)
 
   if (eventType == 0x13 || eventType == 0x12) {
     bool isPress = (eventType == 0x13);
     std::string action = isPress ? "pressed" : "released";
 
-    if (val1 == 0xC2 && val2 == 0x90 && val3 == 0x08) {
+    uint8_t b1 = pData[4];
+    uint8_t b2 = pData[5];
+    uint8_t b3 = pData[6];
+
+    if (b1 == 0xC2 && b2 == 0x90 && b3 == 0x08) {
       Serial.printf("Front button %s\n", action.c_str());
-    } else if (val1 == 0xAA && val2 == 0xF0 && val3 == 0x26) {
+    } else if (b1 == 0xAA && b2 == 0xF0 && b3 == 0x26) {
       Serial.printf("Stick button %s\n", action.c_str());
     } else {
-      Serial.printf("Unknown button %s (values: %02X %02X %02X)\n", action.c_str(), val1, val2, val3);
+      Serial.printf("Unknown button %s (values: %02X %02X %02X)\n", action.c_str(), b1, b2, b3);
     }
   } else if (eventType == 0x53) {
-    // Stick movement - output raw X/Y (0-255), user can map/calibrate as needed
-    // For signed: int x = (int)val1 - 128; int y = (int)val2 - 128;
-    Serial.printf("Stick position: X=%u, Y=%u (raw)\n", val1, val2);
+    // Stick movement: [6]=X raw (10-50, center 30), [4,5]=Y raw (16-bit, ~0x0200-0x2600, center ~0x1400)
+    uint8_t a_raw = pData[4];
+    uint8_t b_raw = pData[5];
+    uint8_t x_raw = pData[6];
+    // uint16_t y_raw = (pData[4] << 8) | pData[5];
+    
+    // int8_t x = (int8_t)(x_raw - 30);  // X: -20 to +20
+    // int16_t y = (int16_t)(y_raw); 
+    Serial.printf("%d, %d, %d\n", a_raw, b_raw, x_raw);
   } else if (eventType == 0x52) {
     Serial.println("Stick returned to center");
   } else {

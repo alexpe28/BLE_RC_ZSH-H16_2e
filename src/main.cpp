@@ -11,13 +11,12 @@ void setup() {
 
   if (joystick.connect()) {
     Serial.println("Ready! Move the joystick or press buttons.");
+    Serial.println("Output: Signed X/Y (center=0, positive=right/up, negative=left/down).");
   } else {
     Serial.println("Connection failed. Restart and try again.");
   }
 }
 
 void loop() {
-  // Notifications are handled asynchronously in the callback.
-  // No need to poll; just delay to avoid busy loop.
-  delay(100);
+  delay(10); // Notifications handled in callback
 }
