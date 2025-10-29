@@ -1,5 +1,9 @@
 #include "Riwbox.h"
 
+int16_t Riwbox::prevYRaw = 105;  // Изначально центр (105)
+// int16_t Riwbox::prevWRaw = 105;  
+int16_t Riwbox::Y = 0;
+
 Riwbox::Riwbox() {
   pClient = nullptr;
   pBLEScan = nullptr;
@@ -70,7 +74,6 @@ void Riwbox::notifyCallback(BLERemoteCharacteristic* pBLERemoteCharacteristic, u
     return;
   }
 
-  // Verify checksum (sum of bytes 0-14 % 256)
   uint8_t sum = 0;
   for (int i = 0; i < 15; i++) {
     sum += pData[i];
@@ -98,16 +101,23 @@ void Riwbox::notifyCallback(BLERemoteCharacteristic* pBLERemoteCharacteristic, u
       Serial.printf("Unknown button %s (values: %02X %02X %02X)\n", action.c_str(), b1, b2, b3);
     }
   } else if (eventType == 0x53) {
-    // Stick movement: [6]=X raw (10-50, center 30), [4,5]=Y raw (16-bit, ~0x0200-0x2600, center ~0x1400)
-    uint8_t a_raw = pData[4];
-    uint8_t b_raw = pData[5];
     uint8_t x_raw = pData[6];
-    // uint16_t y_raw = (pData[4] << 8) | pData[5];
-    
-    // int8_t x = (int8_t)(x_raw - 30);  // X: -20 to +20
-    // int16_t y = (int16_t)(y_raw); 
-    Serial.printf("%d, %d, %d\n", a_raw, b_raw, x_raw);
+    // int8_t w_raw = pData[5];
+    int8_t y_raw = pData[4];  // Y — это pData[4]
+    int8_t x = (int8_t)(x_raw - 30);  // X: -20 to +20
+
+    // Коррекция переполнения для кумулятивного Y
+    int16_t y_diff = y_raw - prevYRaw;
+    // int16_t w_diff = w_raw - prevWRaw;
+    if (y_diff > 127) y_diff -= 256;    // Переполнение вниз (255 → 0)
+    else if (y_diff < -127) y_diff += 256;  // Переполнение вверх (0 → 255)
+    Y = Y + y_diff;
+    prevYRaw = y_raw;
+    Serial.printf("%d, %d, %d \n", y_diff, Y, x);
   } else if (eventType == 0x52) {
+    prevYRaw = 105;  // Сброс при возвращении в центр
+    // prevWRaw = 105;
+    Y = 0;
     Serial.println("Stick returned to center");
   } else {
     Serial.printf("Unknown event type: %02X\n", eventType);
